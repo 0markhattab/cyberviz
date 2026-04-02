@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberViz Lab — Python Data Viz × Cybersecurity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/pyodide/v0.24.1/full/pyodide.js"></script>
+<style>
+:root {
+  --bg: #0a0e1a;
+  --surface: #111827;
+  --surface2: #1a2236;
+  --border: #1e293b;
+  --border-glow: #22d3ee33;
+  --text: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  --cyan: #22d3ee;
+  --cyan-dim: #0e7490;
+  --green: #34d399;
+  --green-dim: #065f46;
+  --red: #f87171;
+  --red-dim: #991b1b;
+  --orange: #fb923c;
+  --purple: #a78bfa;
+  --yellow: #fbbf24;
+  --pink: #f472b6;
+  --editor-bg: #0d1117;
+  --editor-line: #161b22;
+  --editor-cursor: #22d3ee;
+  --font-code: 'JetBrains Mono', monospace;
+  --font-heading: 'Space Grotesk', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+
+/* ── GRID BACKGROUND ───────────────────────────── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 60px 60px;
+  opacity: 0.15;
+  pointer-events: none;
+  z-index: 0;
+}
+body::after {
+  content: '';
+  position: fixed;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: radial-gradient(ellipse at 30% 20%, #22d3ee08 0%, transparent 50%),
+              radial-gradient(ellipse at 70% 80%, #a78bfa06 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── HERO ───────────────────────────────────────── */
+.hero {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 80px 24px 60px;
+  border-bottom: 1px solid var(--border);
+}
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  padding: 6px 16px;
+  border-radius: 100px;
+  font-size: 13px;
+  color: var(--cyan);
+  font-family: var(--font-code);
+  margin-bottom: 24px;
+  letter-spacing: 0.5px;
+}
+.hero-badge .dot {
+  width: 8px; height: 8px;
+  background: var(--green);
+  border-radius: 50%;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+.hero h1 {
+  font-family: var(--font-heading);
+  font-size: clamp(2.2rem, 5vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -1px;
+  background: linear-gradient(135deg, #e2e8f0 0%, #22d3ee 50%, #a78bfa 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 16px;
+}
+.hero p {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  max-width: 640px;
+  margin: 0 auto 32px;
+}
+.hero-meta {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--text-dim);
+  font-family: var(--font-code);
+}
+.hero-meta span { display: flex; align-items: center; gap: 6px; }
+
+/* ── LOADING OVERLAY ────────────────────────────── */
+#loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  transition: opacity 0.5s;
+}
+#loading-overlay.hidden { opacity: 0; pointer-events: none; }
+.loader-ring {
+  width: 56px; height: 56px;
+  border: 3px solid var(--border);
+  border-top-color: var(--cyan);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#loading-overlay p {
+  font-family: var(--font-code);
+  font-size: 14px;
+  color: var(--cyan);
+}
+
+/* ── NAV / TOC ──────────────────────────────────── */
+.toc-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.toc-bar::-webkit-scrollbar { height: 0; }
+.toc-inner {
+  display: flex;
+  gap: 0;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.toc-inner a {
+  flex-shrink: 0;
+  padding: 14px 18px;
+  text-decoration: none;
+  font-family: var(--font-code);
+  font-size: 12.5px;
+  color: var(--text-dim);
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.toc-inner a:hover { color: var(--cyan); }
+.toc-inner a.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+/* ── MAIN CONTAINER ─────────────────────────────── */
+.container {
+  position: relative;
+  z-index: 1;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 24px 120px;
+}
+
+/* ── SECTIONS ───────────────────────────────────── */
+.lab-section {
+  margin-top: 64px;
+  scroll-margin-top: 56px;
+}
+.section-tag {
+  display: inline-block;
+  font-family: var(--font-code);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--cyan);
+  background: var(--cyan);
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 8px;
+}
+.lab-section h2 {
+  font-family: var(--font-heading);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  margin-bottom: 12px;
+  color: #fff;
+}
+.lab-section > p, .lab-section > ul, .lab-section > ol {
+  color: var(--text-muted);
+  margin-bottom: 16px;
+  max-width: 740px;
+}
+.lab-section ul, .lab-section ol { padding-left: 24px; }
+.lab-section li { margin-bottom: 6px; }
+
+/* ── INFO CARDS ─────────────────────────────────── */
+.info-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px 28px;
+  margin: 20px 0;
+  position: relative;
+  overflow: hidden;
+}
+.info-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 4px; height: 100%;
+}
+.info-card.cyber::before { background: var(--cyan); }
+.info-card.warn::before { background: var(--orange); }
+.info-card.success::before { background: var(--green); }
+.info-card.purple::before { background: var(--purple); }
+.info-card h3 {
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 8px;
+}
+.info-card p, .info-card li { color: var(--text-muted); font-size: 0.95rem; }
+
+/* ── CONCEPT GRID ───────────────────────────────── */
+.concept-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.concept-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  transition: border-color 0.3s, transform 0.2s;
+}
+.concept-tile:hover { border-color: var(--cyan-dim); transform: translateY(-2px); }
+.concept-tile .icon {
+  font-size: 28px;
+  margin-bottom: 10px;
+  display: block;
+}
+.concept-tile h4 {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-bottom: 6px;
+}
+.concept-tile p {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+/* ── CODE CELLS ─────────────────────────────────── */
+.code-cell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin: 24px 0;
+  overflow: hidden;
+  transition: border-color 0.3s;
+}
+.code-cell:focus-within { border-color: var(--cyan-dim); box-shadow: 0 0 0 3px #22d3ee0d; }
+.cell-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: var(--editor-line);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-code);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.cell-label { display: flex; align-items: center; gap: 8px; }
+.cell-label .num {
+  background: var(--cyan);
+  color: var(--bg);
+  width: 22px; height: 22px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600;
+  font-size: 11px;
+}
+.run-btn {
+  background: var(--cyan);
+  color: var(--bg);
+  border: none;
+  padding: 6px 16px;
+  border-radius: 6px;
+  font-family: var(--font-code);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 6px;
+  transition: all 0.2s;
+}
+.run-btn:hover { background: #67e8f9; transform: translateY(-1px); }
+.run-btn:active { transform: translateY(0); }
+.run-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.run-btn .spinner {
+  width: 14px; height: 14px;
+  border: 2px solid transparent;
+  border-top-color: var(--bg);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  display: none;
+}
+.run-btn.running .spinner { display: block; }
+.run-btn.running .play-icon { display: none; }
+
+textarea.code-editor {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  padding: 16px 20px;
+  background: var(--editor-bg);
+  color: var(--cyan);
+  border: none;
+  outline: none;
+  font-family: var(--font-code);
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+  tab-size: 4;
+}
+textarea.code-editor::placeholder { color: var(--text-dim); }
+
+.cell-output {
+  padding: 0;
+  font-family: var(--font-code);
+  font-size: 13px;
+  color: var(--green);
+  border-top: 1px solid var(--border);
+  max-height: 600px;
+  overflow: auto;
+  display: none;
+}
+.cell-output.visible { display: block; }
+.cell-output pre {
+  padding: 16px 20px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cell-output .error { color: var(--red); }
+.cell-output img {
+  max-width: 100%;
+  display: block;
+  margin: 8px auto;
+  border-radius: 8px;
+}
+
+/* ── TASK BOX ───────────────────────────────────── */
+.task-box {
+  background: linear-gradient(135deg, #22d3ee08, #a78bfa08);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--cyan);
+  border-radius: 0 12px 12px 0;
+  padding: 20px 24px;
+  margin: 20px 0;
+}
+.task-box h4 {
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  color: var(--cyan);
+  margin-bottom: 8px;
+}
+.task-box p, .task-box li {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* ── CHECKPOINT ─────────────────────────────────── */
+.checkpoint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--green-dim);
+  border: 1px solid #34d39933;
+  border-radius: 10px;
+  padding: 14px 20px;
+  margin: 20px 0;
+  font-size: 0.9rem;
+}
+.checkpoint .check-icon { font-size: 20px; }
+
+/* ── TABLES ─────────────────────────────────────── */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 0.9rem;
+}
+.data-table th {
+  background: var(--surface2);
+  padding: 10px 14px;
+  text-align: left;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--cyan);
+  border-bottom: 1px solid var(--border);
+}
+.data-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.data-table tr:hover td { background: var(--surface); }
+
+/* ── FOOTER ─────────────────────────────────────── */
+.footer {
+  text-align: center;
+  padding: 48px 24px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 14px;
+  position: relative;
+  z-index: 1;
+}
+.footer a { color: var(--cyan); text-decoration: none; }
+
+/* ── RESPONSIVE ─────────────────────────────────── */
+@media (max-width: 640px) {
+  .hero { padding: 48px 16px 36px; }
+  .hero-meta { gap: 16px; font-size: 12px; }
+  .container { padding: 0 16px 80px; }
+  .concept-grid { grid-template-columns: 1fr; }
+  textarea.code-editor { font-size: 13px; padding: 12px 14px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ LOADING ═══ -->
+<div id="loading-overlay">
+  <div class="loader-ring"></div>
+  <p id="load-msg">Booting Python runtime...</p>
+</div>
+
+<!-- ═══ HERO ═══ -->
+<header class="hero">
+  <div class="hero-badge"><span class="dot"></span> LIVE PYTHON LAB</div>
+  <h1>CyberViz Lab</h1>
+  <p>Learn Python data visualization through cybersecurity data. Run real code in your browser — no installs, no setup.</p>
+  <div class="hero-meta">
+    <span>👨‍🏫 Mr. Omar</span>
+    <span>🏫 Austin Peace Academy</span>
+    <span>📅 Spring 2026</span>
+    <span>🐍 Python + Matplotlib</span>
+  </div>
+</header>
+
+<!-- ═══ TOC ═══ -->
+<nav class="toc-bar">
+  <div class="toc-inner">
+    <a href="#sec-intro">0 — Intro</a>
+    <a href="#sec-cia">1 — CIA Triad</a>
+    <a href="#sec-bar">2 — Bar Chart</a>
+    <a href="#sec-line">3 — Line Chart</a>
+    <a href="#sec-scatter">4 — Scatter</a>
+    <a href="#sec-hist">5 — Histogram</a>
+    <a href="#sec-grouped">6 — Grouped Bars</a>
+    <a href="#sec-mislead">7 — Misleading</a>
+    <a href="#sec-boss">8 — Boss Level</a>
+  </div>
+</nav>
+
+<!-- ═══ MAIN ═══ -->
+<main class="container">
+
+<!-- ────────── SECTION 0: INTRO ────────── -->
+<section class="lab-section" id="sec-intro">
+  <div class="section-tag">Section 0</div>
+  <h2>Welcome to the Lab</h2>
+  <p>This lab combines two worlds: <strong>cybersecurity</strong> and <strong>Python data visualization</strong>. Every chart you build uses real-world cyber data — attack types, password strength, phishing trends, and more.</p>
+
+  <div class="info-card cyber">
+    <h3>🛡️ How This Lab Works</h3>
+    <ul>
+      <li>Each section teaches a chart type using <strong>cybersecurity datasets</strong></li>
+      <li>Click <strong>▶ Run</strong> on any code cell to execute Python right in your browser</li>
+      <li>Modify the code, experiment, and re-run as many times as you want</li>
+      <li>Complete the <strong>Your Turn</strong> challenges to practice</li>
+    </ul>
+  </div>
+
+  <p>Let's start by making sure Python is loaded. Run the cell below:</p>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">0</span> python</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="4">import sys
+print("✅ Python", sys.version.split()[0], "is ready!")
+print("🎉 Welcome to CyberViz Lab — let's go!")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+</section>
+
+<!-- ────────── SECTION 1: CIA TRIAD ────────── -->
+<section class="lab-section" id="sec-cia">
+  <div class="section-tag">Section 1 — Cybersecurity Concepts</div>
+  <h2>The CIA Triad &amp; Cyber Threats</h2>
+  <p>Before we chart anything, let's review the core ideas. Cybersecurity protects data using three goals:</p>
+
+  <div class="concept-grid">
+    <div class="concept-tile">
+      <span class="icon">🔒</span>
+      <h4>Confidentiality</h4>
+      <p>Only the right people can see the data. Example: Only you see your grades.</p>
+    </div>
+    <div class="concept-tile">
+      <span class="icon">✅</span>
+      <h4>Integrity</h4>
+      <p>Data is accurate and hasn't been tampered with. Example: No one changes your score.</p>
+    </div>
+    <div class="concept-tile">
+      <span class="icon">🌐</span>
+      <h4>Availability</h4>
+      <p>Data is accessible when needed. Example: School website works on enrollment day.</p>
+    </div>
+  </div>
+
+  <div class="info-card warn">
+    <h3>⚠️ Five Common Cyber Threats</h3>
+    <table class="data-table">
+      <tr><th>Threat</th><th>What It Does</th></tr>
+      <tr><td><strong>Malware</strong></td><td>Viruses, ransomware, spyware that harm devices</td></tr>
+      <tr><td><strong>Phishing</strong></td><td>Fake emails/texts that trick you into sharing info</td></tr>
+      <tr><td><strong>Password Attacks</strong></td><td>Brute force or dictionary attacks to crack passwords</td></tr>
+      <tr><td><strong>Social Engineering</strong></td><td>Manipulating people (not computers) to gain access</td></tr>
+      <tr><td><strong>DDoS</strong></td><td>Flooding a server so real users can't access it</td></tr>
+    </table>
+  </div>
+
+  <p>Now let's turn this data into visuals!</p>
+</section>
+
+<!-- ────────── SECTION 2: BAR CHART ────────── -->
+<section class="lab-section" id="sec-bar">
+  <div class="section-tag">Section 2 — Bar Charts</div>
+  <h2>Visualizing Cyber Attack Types</h2>
+  <p>Bar charts compare <strong>categories</strong>. Perfect for showing which attack types are most common. Run the example below:</p>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">1</span> python</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="22">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+# Cyber attack reports at a school district (fictional data)
+attack_types = ["Phishing", "Malware", "Password\nAttack", "Social\nEngineering", "DDoS"]
+num_reports  = [145, 89, 67, 42, 31]
+
+# Color each bar differently
+colors = ["#22d3ee", "#f87171", "#fbbf24", "#a78bfa", "#34d399"]
+
+plt.figure(figsize=(8, 5))
+plt.bar(attack_types, num_reports, color=colors, edgecolor="white", linewidth=0.5)
+plt.title("Cyber Attack Reports — School District 2025", fontsize=14, fontweight="bold")
+plt.xlabel("Attack Type")
+plt.ylabel("Number of Reports")
+plt.grid(axis="y", alpha=0.3)
+
+# Add value labels on top of each bar
+for i, val in enumerate(num_reports):
+    plt.text(i, val + 3, str(val), ha="center", fontweight="bold", fontsize=11)
+
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+
+  <div class="checkpoint">
+    <span class="check-icon">💡</span>
+    <span><strong>Notice:</strong> Phishing is #1 — that's why we spent a whole section on spotting red flags in emails, texts, and DMs!</span>
+  </div>
+
+  <div class="task-box">
+    <h4>✏️ Your Turn — Bar Chart Challenge</h4>
+    <p>Modify the code to create a bar chart showing <strong>protections</strong> and how effective they are. Use the data below, or make up your own:</p>
+    <ul>
+      <li>Strong Passwords → 85%</li>
+      <li>2FA → 92%</li>
+      <li>Software Updates → 78%</li>
+      <li>Think Before Click → 70%</li>
+      <li>Antivirus → 75%</li>
+    </ul>
+  </div>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">2</span> python — your turn</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="18">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+# TODO: Create lists for protections and effectiveness
+protections = ["Strong\nPasswords", "2FA", "Updates", "Think Before\nClick", "Antivirus"]
+effectiveness = [85, 92, 78, 70, 75]
+
+# TODO: Create a bar chart
+# Hint: plt.bar(protections, effectiveness, color=...)
+# Don't forget title, xlabel, ylabel!
+
+
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+</section>
+
+<!-- ────────── SECTION 3: LINE CHART ────────── -->
+<section class="lab-section" id="sec-line">
+  <div class="section-tag">Section 3 — Line Charts</div>
+  <h2>Tracking Phishing Attacks Over Time</h2>
+  <p>Line charts track <strong>change over time</strong>. Let's see how phishing attacks have grown over the past 6 months:</p>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">3</span> python</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="23">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+months = ["Sep", "Oct", "Nov", "Dec", "Jan", "Feb"]
+
+# Phishing emails reported vs blocked by filters
+reported = [30, 45, 52, 80, 65, 55]
+blocked  = [20, 35, 48, 72, 60, 52]
+
+plt.figure(figsize=(8, 5))
+plt.plot(months, reported, marker="o", linewidth=2.5, color="#f87171", label="Reported")
+plt.plot(months, blocked, marker="s", linewidth=2.5, color="#34d399", label="Blocked by Filter")
+
+plt.fill_between(months, blocked, alpha=0.15, color="#34d399")
+plt.title("Phishing Emails: Reported vs Blocked", fontsize=14, fontweight="bold")
+plt.xlabel("Month")
+plt.ylabel("Number of Emails")
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+
+  <div class="info-card success">
+    <h3>📖 Reading the Chart</h3>
+    <p>When the green line (blocked) is close to the red line (reported), the filters are doing a great job. The gap = phishing emails that <strong>got through</strong> to real inboxes. December had a spike — attackers often exploit holiday season!</p>
+  </div>
+
+  <div class="task-box">
+    <h4>✏️ Your Turn — Multi-Line Chart</h4>
+    <p>Create a line chart comparing <strong>two students' cybersecurity quiz scores</strong> over 5 weeks. Make up the data! Include markers, labels, a legend, and a grid.</p>
+  </div>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">4</span> python — your turn</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="18">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+weeks = ["Week 1", "Week 2", "Week 3", "Week 4", "Week 5"]
+
+# TODO: Create two lists of quiz scores (one per student)
+# student_a = [...]
+# student_b = [...]
+
+# TODO: Plot both lines on the same chart
+# Remember: plt.plot(..., marker="o", label="Name")
+# Add title, xlabel, ylabel, legend, grid
+
+
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+</section>
+
+<!-- ────────── SECTION 4: SCATTER PLOT ────────── -->
+<section class="lab-section" id="sec-scatter">
+  <div class="section-tag">Section 4 — Scatter Plots</div>
+  <h2>Password Strength vs. Time to Crack</h2>
+  <p>Scatter plots reveal <strong>relationships between two variables</strong>. Let's see if longer passwords are harder to crack:</p>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">5</span> python</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="26">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+# Password length vs estimated time to crack (in hours, log-ish scale)
+password_length = [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20]
+crack_time_hrs  = [0.001, 0.01, 0.5, 3, 24, 168, 2000, 20000, 200000, 5000000, 100000000, 9000000000]
+
+# Use log scale for crack time since the range is huge
+plt.figure(figsize=(8, 5))
+plt.scatter(password_length, crack_time_hrs, s=100, c="#22d3ee", edgecolors="white", zorder=5)
+plt.yscale("log")
+
+plt.title("Password Length vs. Time to Crack", fontsize=14, fontweight="bold")
+plt.xlabel("Password Length (characters)")
+plt.ylabel("Time to Crack (hours, log scale)")
+plt.grid(True, alpha=0.3)
+
+# Highlight the "danger zone"
+plt.axhspan(0, 24, alpha=0.1, color="#f87171", label="Cracked in < 1 day")
+plt.axhspan(24, 8760, alpha=0.08, color="#fbbf24", label="Cracked in < 1 year")
+plt.legend(loc="upper left", fontsize=9)
+
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+
+  <div class="info-card cyber">
+    <h3>🔑 What This Tells Us</h3>
+    <p><strong>Positive correlation</strong> — as password length goes up, crack time goes up dramatically. A 4-character password is cracked in seconds. A 12+ character password takes centuries. This is why we recommend passphrases!</p>
+  </div>
+
+  <div class="task-box">
+    <h4>✏️ Your Turn — Scatter Plot</h4>
+    <p>Create a scatter plot showing <strong>hours of cybersecurity training</strong> (x) vs <strong>number of phishing emails clicked</strong> (y) for 10 employees. You should see a <strong>negative correlation</strong> (more training = fewer clicks). Make up realistic data!</p>
+  </div>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">6</span> python — your turn</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="18">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+# TODO: Create two lists (same length, 10 items each)
+# training_hours = [...]
+# phishing_clicks = [...]
+
+# TODO: Make a scatter plot
+# Hint: plt.scatter(training_hours, phishing_clicks, ...)
+# Add title, xlabel, ylabel, grid
+
+# What kind of correlation do you see? Write as a comment:
+# Correlation type:
+# Explanation:
+
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+</section>
+
+<!-- ────────── SECTION 5: HISTOGRAM ────────── -->
+<section class="lab-section" id="sec-hist">
+  <div class="section-tag">Section 5 — Histograms</div>
+  <h2>Distribution of Password Strengths</h2>
+  <p>Histograms show how data is <strong>spread out</strong> (distribution). Let's look at password strength scores across a school:</p>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">7</span> python</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="28">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+import random
+
+random.seed(42)
+
+# Simulated password strength scores (0-100) for 200 students
+# Most students have mediocre passwords, few have very strong ones
+scores = []
+for _ in range(200):
+    r = random.random()
+    if r < 0.3:
+        scores.append(random.randint(10, 35))   # weak
+    elif r < 0.75:
+        scores.append(random.randint(36, 65))   # medium
+    else:
+        scores.append(random.randint(66, 98))   # strong
+
+plt.figure(figsize=(8, 5))
+plt.hist(scores, bins=10, color="#a78bfa", edgecolor="white", linewidth=0.8)
+plt.axvline(x=50, color="#f87171", linestyle="--", linewidth=2, label="Minimum safe threshold")
+plt.title("Password Strength Scores — 200 Students", fontsize=14, fontweight="bold")
+plt.xlabel("Strength Score (0-100)")
+plt.ylabel("Number of Students")
+plt.legend()
+plt.grid(axis="y", alpha=0.3)
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+
+  <div class="checkpoint">
+    <span class="check-icon">📊</span>
+    <span>Notice how many students fall <strong>below the red line</strong> (score < 50). That means their passwords could be cracked easily!</span>
+  </div>
+
+  <div class="task-box">
+    <h4>✏️ Your Turn — Experiment with Bins</h4>
+    <p>Copy the histogram code above and change <code>bins=10</code> to <code>bins=5</code>, then try <code>bins=20</code>. How does the chart change? Which gives you the clearest picture? Answer in comments.</p>
+  </div>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">8</span> python — your turn</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="12">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+import random
+
+random.seed(42)
+scores = [random.randint(10,35) if random.random()<0.3 else random.randint(36,65) if random.random()<0.75 else random.randint(66,98) for _ in range(200)]
+
+# TODO: Make TWO histograms — one with bins=5, one with bins=20
+# Which is clearer and why? Write your answer as a comment.
+
+print("Done!")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+</section>
+
+<!-- ────────── SECTION 6: GROUPED BAR ────────── -->
+<section class="lab-section" id="sec-grouped">
+  <div class="section-tag">Section 6 — Grouped Bar Charts</div>
+  <h2>Comparing Threats: Before &amp; After Training</h2>
+  <p>Grouped bar charts compare <strong>two groups</strong> side by side. Let's see if cybersecurity training actually reduces incidents:</p>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">9</span> python</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="30">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+categories = ["Phishing\nClicks", "Malware\nInstalls", "Weak\nPasswords", "Data\nLeaks", "Social Eng.\nSuccess"]
+
+before_training = [48, 22, 65, 15, 30]
+after_training  = [12, 8, 20, 5, 10]
+
+x = range(len(categories))
+bar_width = 0.35
+
+fig, ax = plt.subplots(figsize=(9, 5))
+bars1 = ax.bar([i - bar_width/2 for i in x], before_training, bar_width,
+               label="Before Training", color="#f87171", edgecolor="white")
+bars2 = ax.bar([i + bar_width/2 for i in x], after_training, bar_width,
+               label="After Training", color="#34d399", edgecolor="white")
+
+ax.set_title("Cyber Incidents: Before vs After Training", fontsize=14, fontweight="bold")
+ax.set_xlabel("Incident Type")
+ax.set_ylabel("Number of Incidents")
+ax.set_xticks(list(x))
+ax.set_xticklabels(categories)
+ax.legend()
+ax.grid(axis="y", alpha=0.3)
+
+# Add value labels
+for bar in bars1:
+    ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 1,
+            str(int(bar.get_height())), ha="center", fontsize=9, fontweight="bold", color="#f87171")
+for bar in bars2:
+    ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 1,
+            str(int(bar.get_height())), ha="center", fontsize=9, fontweight="bold", color="#34d399")
+
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+
+  <div class="info-card success">
+    <h3>🎓 Key Takeaway</h3>
+    <p>Training reduced <strong>every type of incident</strong>. Weak passwords dropped the most (65 → 20). This is why schools invest in cybersecurity education — including this class!</p>
+  </div>
+
+  <div class="task-box">
+    <h4>✏️ Your Turn — Grouped Bar Chart</h4>
+    <p>Create a grouped bar chart comparing <strong>Class A vs Class B</strong> scores on a cybersecurity quiz (5 topics: CIA Triad, Phishing, Passwords, Encryption, Social Engineering). Make up scores for each class!</p>
+  </div>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">10</span> python — your turn</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="18">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+topics = ["CIA Triad", "Phishing", "Passwords", "Encryption", "Social Eng."]
+
+# TODO: Create two lists of scores
+# class_a = [...]
+# class_b = [...]
+
+# TODO: Create a grouped bar chart (look at the example above for help!)
+# Remember: you need x positions and bar_width
+
+# Which topic had the biggest difference between classes?
+# Answer:
+
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+</section>
+
+<!-- ────────── SECTION 7: MISLEADING ────────── -->
+<section class="lab-section" id="sec-mislead">
+  <div class="section-tag">Section 7 — Spotting Misleading Graphs</div>
+  <h2>Don't Trust Every Chart You See</h2>
+  <p>Just like phishing emails can be deceptive, <strong>charts can mislead you too</strong>. Run both cells below — same data, very different impression:</p>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">11</span> python — misleading version</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="20">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+months = ["Jan", "Feb", "Mar", "Apr"]
+breaches = [102, 108, 105, 110]
+
+# MISLEADING: Y-axis doesn't start at 0 — exaggerates the change
+plt.figure(figsize=(7, 5))
+plt.bar(months, breaches, color="#f87171", edgecolor="white")
+plt.title("DATA BREACHES SKYROCKETING!!!", fontsize=14, fontweight="bold", color="#f87171")
+plt.ylabel("Number of Breaches")
+plt.ylim(95, 115)  # <-- THIS is what makes it misleading!
+plt.grid(axis="y", alpha=0.3)
+
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">12</span> python — honest version</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="18">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+months = ["Jan", "Feb", "Mar", "Apr"]
+breaches = [102, 108, 105, 110]
+
+# HONEST: Y-axis starts at 0 — shows the real picture
+plt.figure(figsize=(7, 5))
+plt.bar(months, breaches, color="#34d399", edgecolor="white")
+plt.title("Data Breaches (Same Data, Honest Scale)", fontsize=14, fontweight="bold")
+plt.ylabel("Number of Breaches")
+plt.ylim(0, 130)  # <-- Starts at 0!
+plt.grid(axis="y", alpha=0.3)
+
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+
+  <div class="info-card warn">
+    <h3>🔍 Red Flags in Charts (Just Like Red Flags in Phishing!)</h3>
+    <ul>
+      <li>Y-axis doesn't start at 0</li>
+      <li>Scary titles with ALL CAPS or exclamation marks</li>
+      <li>Stretched or squished axes to exaggerate change</li>
+      <li>Missing labels, no source, or cherry-picked data</li>
+    </ul>
+    <p style="margin-top:10px"><strong>Critical thinking applies to data viz AND cybersecurity.</strong> Always question what you see!</p>
+  </div>
+</section>
+
+<!-- ────────── SECTION 8: BOSS LEVEL ────────── -->
+<section class="lab-section" id="sec-boss">
+  <div class="section-tag">Section 8 — Boss Level</div>
+  <h2>🏆 Boss Level: Caesar Cipher + Data Viz</h2>
+  <p>Combine everything! First, build a Caesar Cipher in Python, then <strong>visualize letter frequencies</strong> in encrypted vs decrypted text. This is how real codebreakers work.</p>
+
+  <div class="info-card purple">
+    <h3>🔐 Quick Caesar Cipher Reminder</h3>
+    <p>Shift every letter forward (encrypt) or backward (decrypt) by a fixed number. If you go past Z, wrap around to A.</p>
+    <p><strong>Example (shift 3):</strong> H→K, E→H, L→O, L→O, O→R → "HELLO" becomes "KHOOR"</p>
+  </div>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">13</span> python — boss level</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="52">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+# ═══════════════════════════════════════
+# STEP 1: Build a Caesar Cipher
+# ═══════════════════════════════════════
+alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+def caesar_encrypt(message, shift):
+    result = ""
+    for letter in message.upper():
+        if letter in alphabet:
+            pos = alphabet.index(letter)
+            new_pos = (pos + shift) % 26
+            result = result + alphabet[new_pos]
+        else:
+            result = result + letter  # keep spaces/punctuation
+    return result
+
+def caesar_decrypt(message, shift):
+    return caesar_encrypt(message, -shift)  # shift backward!
+
+# Test it!
+original = "CYBERSECURITY IS IMPORTANT"
+shift = 7
+encrypted = caesar_encrypt(original, shift)
+decrypted = caesar_decrypt(encrypted, shift)
+
+print("Original: ", original)
+print("Encrypted:", encrypted)
+print("Decrypted:", decrypted)
+print("Match?    ", original == decrypted)
+
+# ═══════════════════════════════════════
+# STEP 2: Visualize Letter Frequencies
+# ═══════════════════════════════════════
+def count_letters(text):
+    counts = {letter: 0 for letter in alphabet}
+    for char in text.upper():
+        if char in alphabet:
+            counts[char] += 1
+    return counts
+
+orig_counts = count_letters(original)
+enc_counts  = count_letters(encrypted)
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+
+# Original text frequencies
+ax1.bar(orig_counts.keys(), orig_counts.values(), color="#22d3ee", edgecolor="white", linewidth=0.5)
+ax1.set_title("Letter Frequency — Original", fontweight="bold")
+ax1.set_ylabel("Count")
+ax1.tick_params(axis="x", labelsize=8)
+
+# Encrypted text frequencies
+ax2.bar(enc_counts.keys(), enc_counts.values(), color="#f87171", edgecolor="white", linewidth=0.5)
+ax2.set_title("Letter Frequency — Encrypted (shift=" + str(shift) + ")", fontweight="bold")
+ax2.set_ylabel("Count")
+ax2.tick_params(axis="x", labelsize=8)
+
+plt.tight_layout()
+plt.savefig("/tmp/chart.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("CHART:/tmp/chart.png")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+
+  <div class="checkpoint">
+    <span class="check-icon">🧠</span>
+    <span>Notice how the letter frequency <strong>pattern stays the same shape</strong> but shifts right by 7? That's how frequency analysis breaks Caesar Ciphers — and why modern encryption is much more complex!</span>
+  </div>
+
+  <div class="task-box">
+    <h4>🏆 Final Challenge</h4>
+    <p>Encrypt your own secret message using a shift of your choice. Then create a bar chart showing the letter frequencies. Can a classmate figure out your shift by comparing the frequency chart to normal English letter frequencies?</p>
+  </div>
+
+  <div class="code-cell">
+    <div class="cell-header">
+      <div class="cell-label"><span class="num">14</span> python — final challenge</div>
+      <button class="run-btn" onclick="runCell(this)">
+        <span class="play-icon">▶</span><span class="spinner"></span> Run
+      </button>
+    </div>
+    <textarea class="code-editor" rows="22">import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+
+alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+def caesar_encrypt(message, shift):
+    result = ""
+    for letter in message.upper():
+        if letter in alphabet:
+            pos = alphabet.index(letter)
+            new_pos = (pos + shift) % 26
+            result = result + alphabet[new_pos]
+        else:
+            result = result + letter
+    return result
+
+# TODO: Write YOUR secret message and choose a shift
+# my_message = "YOUR SECRET MESSAGE HERE"
+# my_shift = ???
+
+# TODO: Encrypt it and print the result
+# TODO: Make a bar chart of the encrypted letter frequencies
+
+print("Write your code above!")</textarea>
+    <div class="cell-output"><pre></pre></div>
+  </div>
+</section>
+
+</main>
+
+<!-- ═══ FOOTER ═══ -->
+<footer class="footer">
+  <p>CyberViz Lab — Mr. Omar — Austin Peace Academy — Spring 2026</p>
+  <p style="margin-top:8px; font-size:12px">Powered by <a href="https://pyodide.org" target="_blank">Pyodide</a> (Python in the browser) &amp; Matplotlib</p>
+</footer>
+
+<!-- ═══ SCRIPTS ═══ -->
+<script>
+let pyodide = null;
+
+async function initPyodide() {
+  const msg = document.getElementById('load-msg');
+  msg.textContent = 'Loading Python runtime...';
+  pyodide = await loadPyodide();
+  msg.textContent = 'Installing matplotlib...';
+  await pyodide.loadPackage(['matplotlib', 'micropip']);
+  msg.textContent = 'Almost ready...';
+
+  // Redirect stdout
+  pyodide.runPython(`
+import sys, io
+class _Out(io.StringIO):
+    def __init__(self):
+        super().__init__()
+sys.stdout = _Out()
+sys.stderr = _Out()
+  `);
+
+  document.getElementById('loading-overlay').classList.add('hidden');
+}
+
+initPyodide();
+
+async function runCell(btn) {
+  if (!pyodide) return;
+  const cell = btn.closest('.code-cell');
+  const code = cell.querySelector('.code-editor').value;
+  const outputDiv = cell.querySelector('.cell-output');
+  const outputPre = outputDiv.querySelector('pre');
+
+  btn.classList.add('running');
+  btn.disabled = true;
+  outputPre.innerHTML = '';
+  outputDiv.classList.add('visible');
+
+  try {
+    // Reset stdout/stderr
+    pyodide.runPython(`
+import sys, io
+sys.stdout = io.StringIO()
+sys.stderr = io.StringIO()
+`);
+
+    await pyodide.runPythonAsync(code);
+
+    let stdout = pyodide.runPython('sys.stdout.getvalue()');
+    let stderr = pyodide.runPython('sys.stderr.getvalue()');
+
+    let html = '';
+
+    // Process stdout for chart images
+    if (stdout) {
+      const lines = stdout.split('\n');
+      for (const line of lines) {
+        if (line.startsWith('CHART:')) {
+          const path = line.replace('CHART:', '').trim();
+          try {
+            const imgBytes = pyodide.FS.readFile(path);
+            const blob = new Blob([imgBytes], { type: 'image/png' });
+            const url = URL.createObjectURL(blob);
+            html += `<img src="${url}" alt="Chart output">`;
+          } catch (e) {
+            html += `<span class="error">Could not load chart: ${path}</span>\n`;
+          }
+        } else if (line.trim()) {
+          html += escapeHtml(line) + '\n';
+        }
+      }
+    }
+    if (stderr) {
+      html += `<span class="error">${escapeHtml(stderr)}</span>`;
+    }
+
+    outputPre.innerHTML = html || '<span style="color:var(--text-dim)">✓ No output</span>';
+
+  } catch (err) {
+    outputPre.innerHTML = `<span class="error">${escapeHtml(err.message)}</span>`;
+  }
+
+  btn.classList.remove('running');
+  btn.disabled = false;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// Tab key support in textareas
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab' && e.target.classList.contains('code-editor')) {
+    e.preventDefault();
+    const ta = e.target;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    ta.value = ta.value.substring(0, start) + '    ' + ta.value.substring(end);
+    ta.selectionStart = ta.selectionEnd = start + 4;
+  }
+});
+
+// Shift+Enter to run
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.shiftKey && e.target.classList.contains('code-editor')) {
+    e.preventDefault();
+    const btn = e.target.closest('.code-cell').querySelector('.run-btn');
+    if (btn && !btn.disabled) btn.click();
+  }
+});
+
+// Active TOC link on scroll
+const sections = document.querySelectorAll('.lab-section');
+const tocLinks = document.querySelectorAll('.toc-inner a');
+window.addEventListener('scroll', () => {
+  let current = '';
+  sections.forEach(sec => {
+    if (window.scrollY >= sec.offsetTop - 100) current = sec.id;
+  });
+  tocLinks.forEach(link => {
+    link.classList.toggle('active', link.getAttribute('href') === '#' + current);
+  });
+});
+</script>
+
+</body>
+</html>
